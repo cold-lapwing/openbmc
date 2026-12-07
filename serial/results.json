@@ -1,0 +1,46 @@
+[
+  {
+    "command": "uname -a",
+    "output": "Linux raspberrypi0-2w-64 6.18.33-patch-95b85be #1 SMP PREEMPT Thu May 28 02:31:14 UTC 2026 aarch64 GNU/Linux"
+  },
+  {
+    "command": "cat /etc/os-release",
+    "output": "ID=openbmc-phosphor\nNAME=\"Phosphor OpenBMC (Phosphor OpenBMC Project Reference Distro)\"\nVERSION=\"None\"\nVERSION_ID=none\nVERSION_CODENAME=\"styhead\"\nPRETTY_NAME=\"Phosphor OpenBMC (Phosphor OpenBMC Project Reference Distro) None\"\nCPE_NAME=\"cpe:/o:openembedded:openbmc-phosphor:None\"\nBUILD_ID=\"20261014174733\"\nOPENBMC_TARGET_MACHINE=\"raspberrypi0-2w-64\"\nEXTENDED_VERSION=\"None\""
+  },
+  {
+    "command": "ls -l /dev/serial0 /dev/ttyAMA0 /dev/ttyS0 2>&1",
+    "output": "ls: /dev/ttyAMA0: No such file or directory\nlrwxrwxrwx    1 root     root             5 Mar 13 19:57 /dev/serial0 -> ttyS0\ncrw-------    1 root     tty         4,  64 Mar 13 20:00 /dev/ttyS0\necho"
+  },
+  {
+    "command": "systemctl is-active serial-getty@ttyS0.service serial-getty@ttyAMA0.service 2>&1",
+    "output": ".s__EOC_76489_3__\nervice serial-getty@ttyAMA0.service 2>&1\nsystemctl is-active serial-getty@ttyS0.service serial--getty@ttyAMA0.service 2>&1\nactive\ninactive"
+  },
+  {
+    "command": "systemctl is-active phosphor-pid-control phosphor-fan-control 2>&1",
+    "output": "systemctl is-active phosphor-pid-control phosphor-fan -control 2>&1\nactive\ninactive"
+  },
+  {
+    "command": "i2cdetect -y 1 2>&1",
+    "output": "Error: Could not open file `/dev/i2c-1' or `/dev/i2c/1': No such file or directory"
+  },
+  {
+    "command": "for f in /sys/class/hwmon/hwmon*; do echo \"== $f $(cat $f/name 2>/dev/null)\"; ls \"$f\"; done",
+    "output": "for f in /sys/class/hwmon/hwmon*; do echo \"== $f $(ca t $f/name 2>/dev/null)\"; ls \"$f\"; done\n== /sys/class/hwmon/hwmon0 cpu_thermal\ndevice       name         power        subsystem    temp1_input  uevent"
+  },
+  {
+    "command": "for f in /sys/class/hwmon/hwmon*/temp*_input; do echo \"$f=$(cat $f)\"; done",
+    "output": "for f in /sys/class/hwmon/hwmon*/temp*_input; do echo  \"$f=$(cat $f)\"; done\n/sys/class/hwmon/hwmon0/temp1_input=41318"
+  },
+  {
+    "command": "for f in /sys/class/hwmon/hwmon*/pwm*; do echo \"$f=$(cat $f)\"; done",
+    "output": "for f in /sys/class/hwmon/hwmon*/pwm*; do echo \"$f=$(ccat $f)\"; done\ncat: can't open '/sys/class/hwmon/hwmon*/pwm*': No such file or directory\n/sys/class/hwmon/hwmon*/pwm*="
+  },
+  {
+    "command": "for f in /sys/class/hwmon/hwmon*/fan*_input; do echo \"$f=$(cat $f)\"; done",
+    "output": "for f in /sys/class/hwmon/hwmon*/fan*_input; do echo \"\"$f=$(cat $f)\"; done\ncat: can't open '/sys/class/hwmon/hwmon*/fan*_input': No such file or directory\n/sys/class/hwmon/hwmon*/fan*_input=\necho"
+  },
+  {
+    "command": "find /etc /usr/share -iname '*pid-control*' -o -iname '*fan*' -o -iname '*hwmon*' 2>/dev/null | head -80",
+    "output": "EOC_76489_10__\nfind /etc /usr/share -iname '*pid-control*' -o -iname  '*fan*' -o -iname '*hwmon*' 2>/dev/null | head -80\nhead: invalid option -- '8'\nBusyBox v1.38.0 () multi-call binary.\nUsage: head [OPTIONS] [FILE]...\necho"
+  }
+]

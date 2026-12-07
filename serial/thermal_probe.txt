@@ -1,0 +1,12 @@
+# Run with: python3 serial/serial_console.py script thermal_probe.txt --json results.json
+uname -a
+cat /etc/os-release
+ls -l /dev/serial0 /dev/ttyAMA0 /dev/ttyS0 2>&1
+systemctl is-active serial-getty@ttyS0.service serial-getty@ttyAMA0.service 2>&1
+systemctl is-active phosphor-pid-control phosphor-fan-control 2>&1
+i2cdetect -y 1 2>&1
+for f in /sys/class/hwmon/hwmon*; do echo "== $f $(cat $f/name 2>/dev/null)"; ls "$f"; done
+for f in /sys/class/hwmon/hwmon*/temp*_input; do echo "$f=$(cat $f)"; done
+for f in /sys/class/hwmon/hwmon*/pwm*; do echo "$f=$(cat $f)"; done
+for f in /sys/class/hwmon/hwmon*/fan*_input; do echo "$f=$(cat $f)"; done
+find /etc /usr/share -iname '*pid-control*' -o -iname '*fan*' -o -iname '*hwmon*' 2>/dev/null | head -80
