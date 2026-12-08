@@ -10,8 +10,8 @@ actually been run; the fan itself has not yet been connected to the Pi.
 | Item | Old design | New design | Reason |
 |---|---|---|---|
 | Fan pin order | 1=12V, 2=GND, 3=PWM, 4=TACH | 1=GND, 2=+12V, 3=TACH, 4=PWM | Corrected to the standard 4-pin layout |
-| PWM stage | 74AHCT125 | 2N7000 open drain | The reported 8.6 V exceeds the buffer's output rating |
-| Tach stage | PC817 | 1N4148 + 47 kΩ pull-up | Simpler, common ground, one diode drop |
+| PWM stage | 74AHCT125 | 2N7000 open drain | Provides the inversion; the 8.6 V was a bad meter (real input idles 3.2 V) |
+| Tach stage | PC817 | 47 kΩ pull-up (1N4148 optional) | Tach is open-collector; a plain pull-up is enough, diode optional |
 | PWM polarity | Direct | Inverted | The MOSFET inverts |
 | Tach counting | GPIO sysfs polling | `gpiomon -f` (falling edges) | Polling misses fast pulses |
 | Failsafe | None | 100 % on missing/invalid temperature | Fan must not stop if the sensor fails |
@@ -55,21 +55,22 @@ GND ───────────────────────┴─�
 
 The stage inverts: GPIO high → fan PWM pulled low → slower fan. The
 controller writes `duty_cycle = (100 − fan %) × 400` for `period = 40000`.
+The fan PWM input has its own ~3.2 V pull-up, so no external pull-up is
+needed on the drain; with GPIO18 disconnected the fan runs full speed. 0 %
+duty does not stop the fan (it idles ~2000 RPM).
 
 ### Tach
 
 ```
 3V3 (pin 17) ──[47 kΩ]──┬── GPIO17 (pin 11)
                         │
-                      anode
-                     1N4148
-                   cathode / black band
-                        │
                      Fan TACH (green)
 ```
 
-The diode blocks the fan's ~6 V idle level; GPIO17 sees 3.3 V when idle and
-~0.5 V when the tach pulls low. Disable any GPIO17 internal pull-down.
+The tach is open-collector with no internal pull-up (bench: 0.33 V unloaded),
+so the 47 kΩ is the pull-up and the node stays ≤ 3.3 V. A series 1N4148 is
+optional protection (anode to GPIO, cathode/band to fan); it adds ~0.5 V to the
+low level. Disable any GPIO17 internal pull-down.
 
 ### Other connections
 

@@ -65,9 +65,9 @@ setpoints plus 1 Hz sampling; the monotonic trend is what matters.
 
 ## Next hardware checks before the Pi
 
-- Confirm with a multimeter that the tach junction stays **≤ 3.3 V** (needs the
-  1N4148 + 47 kΩ clamp to 3.3 V; the Nano used 5 V `INPUT_PULLUP`, which is not
-  Pi-safe).
+- Confirm with a multimeter that the tach junction stays **≤ 3.3 V** (a 47 kΩ
+  pull-up to 3.3 V is sufficient; the series 1N4148 is optional protection. The
+  Nano used 5 V `INPUT_PULLUP`, which is not Pi-safe).
 - Confirm the 2N7000 inverter can actually slow the fan (gate from two AA cells
   or a 3.3 V source) — 3.3 V gate must fully enhance the 2N7000.
 - Replace/relocate the USB cable if the FTDI keeps re-enumerating; serial drops

@@ -147,13 +147,18 @@ Fan pin order (checked against a PC header): **1 GND (black), 2 +12 V
   3V3 unconnected.
 - **TMP75:** `VCC → 3V3/pin1`, `GND → GND`, `SDA → GPIO2/pin3`,
   `SCL → GPIO3/pin5`, `A0–A2 → GND` (address `0x48`).
+- **Bench-measured (fan powered):** PWM (blue) **3.2 V** — its own pull-up;
+  TACH (green) **0.33 V** — open collector, no pull-up. The earlier 8.6 V / 6 V
+  readings were a faulty multimeter.
 - **PWM:** GPIO18 → 330 Ω → 2N7000 gate; 10 kΩ gate→source; source → GND;
-  drain → fan PWM (blue). This **inverts** the PWM; never connect the fan's
-  ~8.6 V PWM wire directly to the GPIO.
-- **TACH:** 3V3/pin17 → 47 kΩ → GPIO17/pin11 → 1N4148 **anode**; 1N4148
-  **cathode (black band) → fan TACH (green)**. The diode blocks the fan's
-  ~6 V idle level; the GPIO sees 3.3 V when idle and ~0.5 V when the tach
-  pulls low.
+  drain → fan PWM (blue). This **inverts** the PWM; never connect 12 V to a
+  GPIO. The fan PWM input pulls itself to ~3.2 V, so the drain needs no
+  external pull-up (disconnected = full speed). 0 % duty does **not** stop the
+  fan (it idles ~2000 RPM).
+- **TACH:** 3V3/pin17 → 47 kΩ → GPIO17/pin11 and fan TACH (green). The tach is
+  open-collector with no internal pull-up, so the 47 kΩ is the pull-up and the
+  node stays ≤ 3.3 V. A series 1N4148 is **optional** protection only (the bench
+  read the tach on a plain pull-up).
 - Disable any GPIO17 internal pull-down; the 47 kΩ is the pull-up.
 - Optocoupler (PC817) variant is documented as a reviewer fallback.
 
@@ -163,9 +168,9 @@ Fan pin order (checked against a PC header): **1 GND (black), 2 +12 V
 |---|---|
 | `PROJECT.md` | This document |
 | `UPDATE_PLAN.md` | Nine-phase plan and review suggestions |
-| `wiring/wiring.svg`, `wiring.png`, `README.md` | Canonical 2N7000/1N4148 diagram, preview and notes |
+| `wiring/wiring.svg`, `wiring.png`, `README.md` | Canonical 2N7000 + direct 47 kΩ pull-up diagram, preview and notes |
 | `wiring/wiring_74ahct125_pc817.svg`, `.png` | Previous 74AHCT125/PC817 design, archived |
-| `wiring_1n4148.svg` | Source diagram supplied for review |
+| `wiring_1n4148.svg` | Pre-bench source diagram (series 1N4148 variant) |
 | `serial/serial_console.py` | Agent-friendly serial console driver |
 | `serial/set_root_password.py` | Rotate the root password without storing it |
 | `serial/enable_uart_on_pi.sh` | Boot-config patcher (Pi or mounted SD card) |
