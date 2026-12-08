@@ -25,7 +25,7 @@ Acceptance criteria:
 | PWM output (GPIO18) | **Done** — `pwmchip0`, 25 kHz, verified duty writes |
 | Fan interface (2N7000 + 1N4148) | **Designed; partly bench-tested** — wire ID pending |
 | Fake-temperature closed loop | **Done** — 3 pluggable algorithms, inversion, failsafe |
-| Real-temperature closed loop | **Done** — TMP75 → phosphor-hwmon (D-Bus) → PWM math verified |
+| Real-temperature closed loop | **Done** — D-Bus TMP75 → PWM, finger-range tuned (26.5 °C / 30 %/°C) |
 | Tach feedback verification | **Pending** — fan not attached; tach/stall coded and bench-validated |
 | Systemd services | **Done** — `fan-hw-init` + `fan-control`, enabled, reboot-verified |
 | `phosphor-hwmon` integration | **Done** — udev auto-start, D-Bus sensor `.../temperature/tmp75` |
@@ -164,6 +164,16 @@ in `/etc/fan-control/pairs.conf`:
 For the original 45 °C target, restore `45000:200` (5 %/°C). No code change is
 needed; `systemctl restart fan-control` reloads the config.
 
+**Running the finger demo**
+1. Check idle: `journalctl -u fan-control -n 1` shows `TEMP=26000 mC PWM=0%`.
+2. Watch live (serial shell or SSH): `journalctl -f -u fan-control.service`.
+3. Press a finger on the TMP75: the logged `TEMP` climbs and `PWM` steps
+   through 15 → 45 → 75 → 100 %; the fan becomes clearly audible.
+4. Release: `TEMP` decays over tens of seconds and `PWM` returns to 0 %.
+
+If the speed hunts around the setpoint once the fan moves air over the sensor,
+lower `kp_x100` (e.g. `2000`) or raise `setpoint_mC` slightly.
+
 ### 4.4 phosphor-hwmon sensor integration (done)
 The TMP75 is bound as `lm75` at `i2c-1 0x48` and published on D-Bus by the
 stock `phosphor-hwmon` daemon:
@@ -276,6 +286,7 @@ Fan pin order (checked against a PC header): **1 GND (black), 2 +12 V
 | `meta-swfw/` | Yocto layer: recipe + image bbappend |
 | `phosphor-pid-control/` | swampd reference config + limitation notes |
 | `evidence/capture.sh`, `commands.txt` | Serial evidence capture harness |
+| `evidence/evidence-20261208-194709.json` | Baseline capture: services, D-Bus sensor, PWM, logs |
 | `serial/install_fan_control.txt` | Hex transfer script used to deploy the controller |
 | `serial/install_fan_hw_init.txt` | Hex transfer script for the bring-up script |
 | `serial/install_services.txt` | Hex transfer + enablement for units/configs |
