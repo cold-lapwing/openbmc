@@ -88,15 +88,16 @@ The diode blocks the fan's ~6 V idle level; GPIO17 sees 3.3 V when idle and
 
 Phase 2 can run alongside phases 1, 3 and 4.
 
-### Phase 1: Identify fan wires (Pi disconnected) — [ ]
-- [ ] Power off, match colours to connector positions.
-- [ ] Power only GND and +12 V. Fan spins.
-- [ ] Measure PWM and TACH to GND. Record: PWM ____ V, TACH ____ V.
-- [ ] With both signal wires disconnected, briefly connect green, then blue,
-      to GND through 330 Ω. The one that changes speed is PWM.
+### Phase 1: Identify fan wires (Pi disconnected) — [x]
+- [x] Power off, match colours to connector positions.
+- [x] Power only GND and +12 V. Fan spins.
+- [x] Measure PWM and TACH to GND. Record: **PWM 3.2 V, TACH 0.33 V**.
+- [x] Confirm by driving the Nano (see `fan_test/`): blue drove speed, green
+      counted tach, so **blue = PWM, green = TACH**.
 
-**Stop** if any result differs from what you expect. The 8.6 V figure is
-higher than the usual PC-fan specification (~5.25 V), so confirm it.
+The earlier 8.6 V / 6 V readings were a faulty multimeter. The 3.2 V is the
+fan's internal pull-up on the PWM input; the 0.33 V is the tach's unloaded
+open-collector output, which is why the 47 kΩ pull-up is required.
 
 ### Phase 2: TMP75 — [ ]
 - [ ] `modprobe lm75`
@@ -108,8 +109,10 @@ higher than the usual PC-fan specification (~5.25 V), so confirm it.
 ### Phase 3: PWM — [~]
 - [x] Enable `pwm-bcm2835`; `pwmchip0` at 25 kHz.
 - [x] Controller writes inverted duty and was verified with fake temperature.
+- [x] Bench (Nano) confirms the fan's PWM input is **non-inverted**: higher duty
+      → higher RPM, 0–100% → ~1770–5460 RPM (`fan_test/README.md`).
 - [ ] Build the circuit with GPIO18 disconnected; fan runs fast.
-- [ ] Connect GPIO18 and confirm speed follows the command.
+- [ ] Connect GPIO18 and confirm the 2N7000 inverter actually slows the fan.
 
 | Fan command | duty_cycle (inverted) |
 |---|---|
@@ -121,9 +124,11 @@ higher than the usual PC-fan specification (~5.25 V), so confirm it.
 
 **Pass:** speed follows the command. Some fans keep a minimum speed at 0%.
 
-### Phase 4: Tach — [ ]
-- [ ] With the fan powered and GPIO17 disconnected, check the node never
-      exceeds 3.3 V.
+### Phase 4: Tach — [~]
+- [x] Bench (Nano) counts the tach at every speed; RPM tracks duty
+      (`fan_test/README.md`). Blue = PWM, green = TACH confirmed.
+- [ ] With the fan powered and GPIO17 disconnected, check the tach node never
+      exceeds 3.3 V (needs the 1N4148 + 47 kΩ clamp; the Nano used 5 V).
 - [ ] Connect GPIO17 and detect pulses with `gpiomon -f gpiochip0 17`.
 - [ ] If available, check the low level with an oscilloscope. Aim for below
       0.8 V.
@@ -204,8 +209,10 @@ This covers one pair and assumes `pwm0` is already exported and enabled.
 1. Change the root password and keep it out of `PROJECT.md` and Git.
    `serial/set_root_password.py` does this without storing the credential.
 2. Record a PWM versus RPM table at 10% steps. It is strong evidence for tach
-   verification and gives you stall thresholds.
-3. Set a minimum PWM based on that table.
+   verification and gives you stall thresholds. **Done** on the bench
+   (`fan_test/README.md`); the fan idles ~2000 RPM at 0% duty, so "off" means
+   cutting PWM, not duty 0.
+3. Set a minimum PWM based on that table (floor ~2000 RPM).
 4. Keep the project in Git, including configs and the Yocto layer.
 
 **Worth considering**
