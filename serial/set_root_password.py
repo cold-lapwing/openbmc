@@ -32,7 +32,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 import crypt  # noqa: E402  (deprecated but present on Python < 3.13)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from serial_console import Console, find_port  # noqa: E402
+from serial_console import Console, find_port, LOGIN_RE  # noqa: E402
 
 ROOT_RE = re.compile(r"^root:([^:]*):", re.MULTILINE)
 
@@ -114,9 +114,17 @@ def main():
             print("Skipped login test (--keep-session).")
             return 0
 
-        # Drop the current shell and log in again with the new password.
+        # Drop the current shell and wait for a real login prompt before
+        # testing the new password, so a still-open shell cannot pass.
+        console.drain(quiet=0.2, timeout=2)
+        console.buf.clear()
         console.send("exit")
-        time.sleep(1.0)
+        try:
+            console.read_until(lambda b: LOGIN_RE.search(b), 10)
+        except TimeoutError:
+            print("No login prompt after 'exit'; retrying once.", file=sys.stderr)
+            console.send("exit")
+            time.sleep(1.0)
         for attempt in range(1, 4):
             try:
                 console.login(args.user, args.new_password, args.timeout)
