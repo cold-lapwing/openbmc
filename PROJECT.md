@@ -18,14 +18,14 @@ Acceptance criteria:
 
 | Area | Status |
 |---|---|
-| Serial console (agent control) | **Done** — FTDI UART console, auto-login helper |
+| Serial console (agent control) | **Done** — FTDI UART console, helper script |
 | OpenBMC image analysis | **Done** — boot/rootfs inspected from `.wic` |
 | I2C bus + `i2c-dev` | **Done** — `i2c-1` present, module loadable |
-| TMP75 sensor | **Not attached yet** — driver `lm75` available |
+| TMP75 sensor | **Not attached yet** — `lm75` driver available |
 | PWM output (GPIO18) | **Done** — `pwmchip0`, 25 kHz, verified duty writes |
-| Fan + tach hardware | **Not attached yet** — level shifting required (see §5) |
-| Fake-temperature closed loop | **Done** — working demo with 3 pluggable algorithms |
-| Tach feedback verification | **Pending** — needs wired fan + optocoupler |
+| Fan interface (2N7000 + 1N4148) | **Designed; partly bench-tested** — wire ID pending |
+| Fake-temperature closed loop | **Done** — 3 pluggable algorithms, inversion, failsafe |
+| Tach feedback verification | **Pending** — needs wired fan + confirmed PWM wire |
 | `phosphor-pid-control` integration | **Pending** — daemon runs but has no config/zones |
 | Multi-pair scalability | **Done in controller config format**; not yet exercised |
 
@@ -40,7 +40,8 @@ Acceptance criteria:
   `phosphor-pid-control.service` enabled; `phosphor-fan-control`,
   `phosphor-fan-monitor`, `phosphor-fan-presence-tach`, `start_hwmon.sh` +
   udev hook, and dropbear SSH present. Root shell `/bin/sh`.
-- Stock root hash matches `0penBmc`; running unit uses `[REDACTED]`.
+- Stock root hash matches the published `0penBmc` default. The running unit's
+  password is set locally and is **not** recorded in this repository.
 - Kernel `6.18.33`, OpenBMC styhead, build `20261014174733`,
   machine `raspberrypi0-2w-64`.
 - Usable sensor drivers: `lm75` (TMP75), `tmp102`, `tmp117`. No `tmp47` driver.
@@ -58,14 +59,15 @@ dtparam=uart0=on
 dtparam=i2c_arm=on
 console=serial0,115200
 ```
-`/dev/serial0 → ttyS0`; login `root` / `[REDACTED]`. A udev rule
+`/dev/serial0 → ttyS0`. A udev rule
 (`/etc/udev/rules.d/99-ftdi-serial.rules`) gives the user access to
-`/dev/ttyUSB0` (VID `0403`).
+`/dev/ttyUSB0` (VID `0403`). The root password is supplied at run time via
+`BMC_PASSWORD` or `--password`; `serial/set_root_password.py` rotates it
+without storing credentials in the repo.
 
 `serial_console.py` modes: `list`, `monitor`, `login`, `cmd`, `script`,
 `shell`; supports `--json` output and `--log`. Login and command capture use
-D-Bus-free sentinel-based prompt detection and were validated against a
-simulated shell and the live Pi.
+sentinel-based prompt detection and were validated against the live Pi.
 
 Manual access (no helper):
 ```sh
@@ -76,13 +78,13 @@ pio device monitor -p /dev/ttyUSB0 -b 115200                      # quit Ctrl+C
 ### 4.2 PWM output
 - `pwm-bcm2835` module loaded; persisted via `/etc/modules-load.d/pwm.conf`.
 - Base DTB already has `pwm@7e20c000` marked `okay`, with `pwm_pins`
-  (GPIO18, function 2) — so no overlay is actually needed.
-- An official `pwm.dtbo` was installed under `/boot/overlays` and
-  `dtoverlay=pwm,pin=18,func=2` added to `config.txt`, but the overlay does
-  not apply because this custom DTB lacks the `soc`/`pwm` symbols. The base
-  DTB covers PWM anyway; harmless to leave in place.
-- `/sys/class/pwm/pwmchip0/pwm0`: `period = 40000 ns` (25 kHz),
-  `duty_cycle = pwm_percent × 400`, `enable = 1`.
+  (GPIO18, function 2) — so no overlay is needed. The `pwm.dtbo` +
+  `dtoverlay=pwm` line installed earlier does not apply (this DTB lacks the
+  `soc`/`pwm` symbols) and should be removed.
+- `/sys/class/pwm/pwmchip0/pwm0`: `period = 40000 ns` (25 kHz).
+- The 2N7000 open-drain stage **inverts** the signal, so the firmware writes
+  `duty_cycle = (100 − fan %) × 400` (e.g. fan 100 % → duty 0; fan 0 % →
+  duty 40000).
 
 ### 4.3 Fan controller (generic, pluggable)
 Files: `fan_control/fan_control.sh` (deployed as `/usr/bin/fan_control.sh`),
@@ -91,30 +93,34 @@ config `/etc/fan-control/pairs.conf`, log `/tmp/fan_control.log`.
 Config format — one pair per line, so additional sensor/fan pairs need no
 core logic changes:
 ```
-name:temp_file:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns
-pair0:/tmp/fake_temp:/sys/class/pwm/pwmchip0:0:17:45000:200:40000
+name:temp_file:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns:invert
+pair0:/tmp/fake_temp:/sys/class/pwm/pwmchip0:0:17:45000:200:40000:1
 ```
+`invert` is `1` for the 2N7000 stage (GPIO high → fan low).
 
-- **Fake temperature input:** `/tmp/fake_temp` in millidegrees; falls back to
-  a built-in 35–75 °C ramp if the file is absent.
+- **Temperature input:** any file containing millidegrees. Use the real TMP75
+  `temp1_input`, or `/tmp/fake_temp` for bench tests.
 - **Pluggable algorithms** (select with `ALGORITHM=...`):
   - `proportional` — `PWM% = Kp × (T − setpoint)`, clamped 0–100
   - `stepwise` — 20/50/80/100 % at 40/50/60 °C thresholds
-  - `pid` — proportional + integral with per-pair state file
-- **Tach measurement:** GPIO sysfs. The gpiochip base is 512, so BCM GPIO17
-  is sysfs `gpio529` (computed at runtime). 2 pulses/rev → `RPM = edges × 30`.
-- **Live display:** each loop prints
-  `pair0  TEMP=60000 mC  PWM=30%  TACH=0 RPM`.
+  - `pid` — proportional + integral with per-pair state and an integral clamp
+- **Tach measurement:** `gpiomon -f` on `gpiochip0` line 17 counts **falling**
+  edges for one second; 2 pulses/rev → `RPM = edges × 30`. Sysfs polling is a
+  fallback only.
+- **Failsafe:** with `REAL_MODE=1`, a missing or non-numeric temperature
+  commands **100 %** (no fake ramp).
+- **Minimum PWM:** `MIN_PWM=<percent>` floors the commanded speed.
+- **Stall detection:** three consecutive zero-RPM reads while commanded on
+  raises a `STALL` flag and forces 100 %.
+- **Live display:** `pair0  TEMP=60000 mC  PWM=30%  TACH=0 RPM`.
 
-Verified results with fake temperature:
-| Input | Algorithm | PWM |
-|---|---|---|
-| 40 °C, setpoint 45 °C | proportional | 0 % |
-| 60 °C, setpoint 45 °C | proportional | 30 % (`duty=12000/40000`) |
-| 55 °C | stepwise | 80 % |
-| 50 °C → 55 °C | pid | 10 % → 20 % (integral accumulates) |
-
-Controller is currently running in proportional mode at a 45 °C setpoint.
+Verified results with fake temperature (inverted stage):
+| Input | Algorithm | Fan PWM | duty_cycle |
+|---|---|---|---|
+| 40 °C, setpoint 45 °C | proportional | 0 % | 40000 |
+| 60 °C, setpoint 45 °C | proportional | 30 % | 28000 |
+| 55 °C | stepwise | 80 % | 8000 |
+| 50 °C → 55 °C | pid | 10 % → 20 % | 36000 → 32000 |
 
 ### 4.4 phosphor-pid-control (future integration)
 `swampd` is running but has no zones. It searches for config at
@@ -128,31 +134,40 @@ once real sensor/tach hwmon nodes exist.
 
 ## 5. Wiring
 
-Full diagram: **`wiring/wiring.svg`** (preview `wiring/wiring.png`, editable
-Mermaid + pin table in `wiring/README.md`).
+Canonical diagram: **`wiring/wiring.svg`** (preview `wiring/wiring.png`).
+Detailed notes and bring-up order: `wiring/README.md`. The earlier
+74AHCT125/PC817 version is kept as `wiring/wiring_74ahct125_pc817.svg`.
 
-Summary:
-- **Power:** two supplies recommended — 12 V adapter → fan; 5 V USB adapter
-  (2.5–3 A) → Pi micro-USB. All grounds tied together.
+Fan pin order (checked against a PC header): **1 GND (black), 2 +12 V
+(yellow), 3 TACH (green), 4 PWM (blue)**.
+
+- **Power:** two supplies — 12 V adapter → fan; 5 V USB adapter (2.5 A+) →
+  Pi micro-USB. All grounds tied together.
 - **Console:** FTDI `TX → GPIO15/pin10`, `RX → GPIO14/pin8`, `GND → GND`,
   3V3 unconnected.
-- **TMP75:** `VCC → 3V3`, `GND → GND`, `SDA → GPIO2/pin3`,
-  `SCL → GPIO3/pin5`, `A0–A2 → GND` (address 0x48).
-- **PWM:** Pi GPIO18 → **74AHCT125** (5 V powered) → fan PWM wire. Never
-  connect the fan's ~8.6 V PWM wire directly to the GPIO.
-- **TACH:** fan TACH (~6 V, open collector) → 1 kΩ → **PC817** LED → cathode
-  to fan GND; opto transistor collector → GPIO17 with 10 kΩ pull-up to 3.3 V,
-  emitter → Pi GND.
-- If PWM uses an NPN transistor instead of the 74AHCT125, it inverts — change
-  `write_pwm` to output `100 - pwm`.
+- **TMP75:** `VCC → 3V3/pin1`, `GND → GND`, `SDA → GPIO2/pin3`,
+  `SCL → GPIO3/pin5`, `A0–A2 → GND` (address `0x48`).
+- **PWM:** GPIO18 → 330 Ω → 2N7000 gate; 10 kΩ gate→source; source → GND;
+  drain → fan PWM (blue). This **inverts** the PWM; never connect the fan's
+  ~8.6 V PWM wire directly to the GPIO.
+- **TACH:** 3V3/pin17 → 47 kΩ → GPIO17/pin11 → 1N4148 **anode**; 1N4148
+  **cathode (black band) → fan TACH (green)**. The diode blocks the fan's
+  ~6 V idle level; the GPIO sees 3.3 V when idle and ~0.5 V when the tach
+  pulls low.
+- Disable any GPIO17 internal pull-down; the 47 kΩ is the pull-up.
+- Optocoupler (PC817) variant is documented as a reviewer fallback.
 
 ## 6. Files
 
 | Path | Purpose |
 |---|---|
 | `PROJECT.md` | This document |
-| `wiring/wiring.svg`, `wiring.png`, `README.md` | Wiring diagram and pin reference |
+| `UPDATE_PLAN.md` | Nine-phase plan and review suggestions |
+| `wiring/wiring.svg`, `wiring.png`, `README.md` | Canonical 2N7000/1N4148 diagram, preview and notes |
+| `wiring/wiring_74ahct125_pc817.svg`, `.png` | Previous 74AHCT125/PC817 design, archived |
+| `wiring_1n4148.svg` | Source diagram supplied for review |
 | `serial/serial_console.py` | Agent-friendly serial console driver |
+| `serial/set_root_password.py` | Rotate the root password without storing it |
 | `serial/enable_uart_on_pi.sh` | Boot-config patcher (Pi or mounted SD card) |
 | `serial/README.md` | Serial setup, usage, troubleshooting |
 | `serial/thermal_probe.txt` | First probe command set |
@@ -163,26 +178,38 @@ Summary:
 
 ## 7. Remaining work
 
-1. Attach TMP75 and fan with the level shifting from §5.
-2. Instantiate the TMP75: `modprobe lm75` and
-   `echo lm75 0x48 > /sys/bus/i2c/devices/i2c-1/new_device`; confirm
+1. **Identify the fan wires** with the Pi disconnected: power 12 V + GND,
+   measure green and blue, then briefly pull each to GND through 330 Ω. The
+   wire that changes speed is PWM.
+2. Confirm the 2N7000 can slow the fan (gate driven from a 1.5–3 V source)
+   and that the tach junction stays ≤ 3.3 V with a low level < 0.8 V.
+3. Attach and instantiate the TMP75: `modprobe lm75`,
+   `echo lm75 0x48 > /sys/bus/i2c/devices/i2c-1/new_device`, confirm
    `temp1_input`; persist via systemd/udev.
-3. Wire tach through the optocoupler and verify RPM tracks PWM.
-4. Switch from the shell demo to `phosphor-pid-control` (and optionally
+4. Record a PWM-vs-RPM table at 10 % steps, then set `MIN_PWM` and the stall
+   threshold from it.
+5. Run the real closed loop with `REAL_MODE=1` and the TMP75 `temp1_input`.
+6. Switch from the shell controller to `phosphor-pid-control` (and optionally
    `phosphor-hwmon`) with a JSON config for one pair, then add pairs by
    config only.
-5. Add a systemd unit for the controller if the shell version is retained.
-6. Capture final live terminal output (temperature, PWM, tach) as evidence.
+7. Add a systemd unit for the controller if the shell version is retained.
+8. Put modules, boot settings, services and configs in a Yocto layer, flash a
+   fresh card and verify without manual steps.
+9. Capture final live terminal output (temperature, PWM, tach) as evidence.
 
 ## 8. Quick commands
 
 ```sh
-# Console
+# Console (password is never stored)
 cd /home/harsh/projects/zoho
+export BMC_PASSWORD='...'
 python3 serial/serial_console.py login
 python3 serial/serial_console.py cmd 'uptime'
 
-# Fake temperature → PWM
+# Rotate the root password
+BMC_PASSWORD='...' python3 serial/set_root_password.py 'NewStrongPassword'
+
+# Fake temperature → PWM (inverted stage: fan 30% → duty 28000)
 python3 serial/serial_console.py cmd 'echo 60000 > /tmp/fake_temp; sleep 3; tail -n 3 /tmp/fan_control.log'
 
 # Alternate algorithms (replace <PID> with the running controller PID)

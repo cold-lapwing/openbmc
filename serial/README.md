@@ -17,7 +17,9 @@ Recovered by unpacking `obmc-phosphor-image-raspberrypi0-2w-64.wic.bz2`
 - Already present in the image: `phosphor-pid-control.service` (enabled),
   `phosphor-fan-control`, `phosphor-fan-monitor`, `phosphor-fan-presence-tach`,
   `start_hwmon.sh` + udev hwmon hook, `dropbear` SSH, `/bin/sh` root shell.
-- Stock root password hash matches `0penBmc`; the running Pi uses `[REDACTED]`.
+- Stock root password hash matches the published `0penBmc` default; the
+  running unit's password is set locally and is **not** stored in this
+  repository.
 - No PWM/fan DT overlays are installed, and `dtparam=i2c_arm=on` is not set —
   both will be needed for the sensor + fan work after the console is up.
 
@@ -69,8 +71,8 @@ Run from `/home/harsh/projects/zoho`:
 # Watch boot messages / verify the console (Ctrl-C to stop)
 python3 serial/serial_console.py monitor --seconds 20 --log serial/boot.log
 
-# Log in (password from --password, $BMC_PASSWORD, or default [REDACTED])
-python3 serial/serial_console.py login
+# Log in (password from --password or $BMC_PASSWORD; there is no default)
+BMC_PASSWORD='...' python3 serial/serial_console.py login
 
 # One command (JSON output is convenient for scripts)
 python3 serial/serial_console.py cmd 'uptime' --json
@@ -93,18 +95,38 @@ find /etc /usr/share -iname '*pid*' -o -iname '*fan*' -o -iname '*hwmon*'
 for f in /sys/class/hwmon/hwmon*; do echo "== $f"; ls "$f"; done
 ```
 
+## 5.1 Change the root password
+
+Keep credentials out of the repository and out of command history:
+
+```sh
+BMC_PASSWORD='current' python3 serial/set_root_password.py 'NewStrongPassword'
+```
+
+The script generates a crypt(3) hash on this host, writes it to
+`/etc/shadow`, verifies it, then re-logs in with the new password. The new
+password is never printed or saved. Use `--keep-session` to skip the re-login
+test.
+
+After the change, export the new password for later commands instead of
+passing it on the command line:
+
+```sh
+export BMC_PASSWORD='NewStrongPassword'
+```
+
 ## 6. Remaining project work (after console is up)
 
-1. Confirm the exact sensor: you said **tmp47**, the ticket says **TMP75**.
-   Both are I2C; bind the correct `hwmon` driver via device tree / `i2c_arm`.
-2. Enable PWM on the header (`dtoverlay=pwm` / `pwm-2chan`) and add a
-   `pwm-fan` node so `/sys/class/hwmon/.../pwm1` and `fan1_input` exist.
-3. Configure `phosphor-pid-control` (zones, sensors, fans, PID gains) — this
+1. Attach the **TMP75** and bind `lm75` at `0x48` (see `PROJECT.md` §7).
+2. PWM on GPIO18 is already enabled from the base DTB; no `dtoverlay=pwm`
+   line is needed. Drive it through the 2N7000 inverter.
+3. Identify the fan's PWM/TACH wires, then verify the 1N4148 tach interface
+   stays within 0–3.3 V.
+4. Configure `phosphor-pid-control` (zones, sensors, fans, PID gains) — this
    is the "swappable generic control algorithm" and is config-driven, which
    gives the required scalability to more sensor/fan pairs.
-4. Add a small telemetry loop that prints temperature, PWM and tach live on
-   the terminal (can run from this helper via `script`).
-5. Verify tach RPM actually tracks commanded PWM changes.
+5. Verify tach RPM actually tracks commanded PWM changes, then run the real
+   closed loop with the TMP75.
 
 ## Troubleshooting
 
@@ -112,6 +134,7 @@ for f in /sys/class/hwmon/hwmon*; do echo "== $f"; ls "$f"; done
 - **Garbage on console:** wrong baud (must be 115200) or TX/RX swapped.
 - **No login prompt:** UART not enabled (repeat step 3), or getty unit
   missing for the active tty (check both `ttyS0` and `ttyAMA0`).
-- **Login fails:** pass `--password`/`$BMC_PASSWORD`; default is `[REDACTED]`.
+- **Login fails:** pass `--password` or set `$BMC_PASSWORD`. There is no
+  built-in default; the repository does not contain a password.
 - **SSH fallback:** dropbear is in the image; if the Pi gets an IP, plain
   `ssh root@<pi-ip>` also gives an agent-drivable shell.

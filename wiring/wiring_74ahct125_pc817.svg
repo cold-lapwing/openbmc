@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="880" viewBox="0 0 1280 880">
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#333"/>
+    </marker>
+    <style>
+      .box { fill:#eef4fb; stroke:#245; stroke-width:2; rx:8; }
+      .dev { fill:#f7f2e8; stroke:#853; stroke-width:2; rx:8; }
+      .sig { fill:#eef7ee; stroke:#263; stroke-width:2; rx:8; }
+      .t { font-family:Arial,Helvetica,sans-serif; font-size:13px; fill:#111; }
+      .th { font-family:Arial,Helvetica,sans-serif; font-size:15px; font-weight:bold; fill:#113; }
+      .lbl { font-family:Arial,Helvetica,sans-serif; font-size:11px; fill:#a20; }
+      .wire { stroke:#333; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .gnd { stroke:#0a0; stroke-width:3; fill:none; }
+      .pwr { stroke:#c00; stroke-width:3; fill:none; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="880" fill="#fff"/>
+  <text x="40" y="32" class="th">SWFW_5S_22 — OpenBMC Pi Zero 2 W: power, console, sensor, fan</text>
+
+  <!-- POWER SUPPLIES -->
+  <rect x="40" y="60" width="200" height="86" class="box"/>
+  <text x="60" y="88" class="th">12 V adapter</text>
+  <text x="60" y="112" class="t">+12 V  ── red</text>
+  <text x="60" y="132" class="t">GND  ── black</text>
+
+  <rect x="1040" y="60" width="200" height="86" class="box"/>
+  <text x="1060" y="88" class="th">5 V USB adapter</text>
+  <text x="1060" y="112" class="t">5 V / 2.5–3 A</text>
+  <text x="1060" y="132" class="t">micro-USB → Pi</text>
+
+  <!-- PI -->
+  <rect x="450" y="230" width="380" height="250" class="dev"/>
+  <text x="470" y="258" class="th">Raspberry Pi Zero 2 W</text>
+  <text x="470" y="282" class="t">micro-USB power (5 V)</text>
+  <text x="470" y="304" class="t">3V3 pin1 · GND pin6</text>
+  <text x="470" y="326" class="t">GPIO2/SDA pin3 · GPIO3/SCL pin5</text>
+  <text x="470" y="348" class="t">GPIO14 TX pin8 · GPIO15 RX pin10</text>
+  <text x="470" y="370" class="t">GPIO17 TACH pin11</text>
+  <text x="470" y="392" class="t">GPIO18 PWM pin12</text>
+  <text x="470" y="420" class="t">I2C1 · UART0 · PWM0</text>
+
+  <!-- FTDI -->
+  <rect x="40" y="240" width="200" height="130" class="sig"/>
+  <text x="60" y="268" class="th">FTDI USB-TTL</text>
+  <text x="60" y="292" class="t">TX → pin10 (RX)</text>
+  <text x="60" y="314" class="t">RX → pin8 (TX)</text>
+  <text x="60" y="336" class="t">GND → common GND</text>
+  <text x="60" y="358" class="t">3V3 not connected</text>
+
+  <!-- TMP75 -->
+  <rect x="40" y="440" width="200" height="150" class="sig"/>
+  <text x="60" y="468" class="th">TMP75 (I2C, 0x48)</text>
+  <text x="60" y="492" class="t">VCC → 3V3 (pin1)</text>
+  <text x="60" y="514" class="t">GND → GND (pin6)</text>
+  <text x="60" y="536" class="t">SDA → GPIO2 (pin3)</text>
+  <text x="60" y="558" class="t">SCL → GPIO3 (pin5)</text>
+  <text x="60" y="580" class="t">A0,A1,A2 → GND</text>
+
+  <!-- FAN -->
+  <rect x="1040" y="230" width="200" height="170" class="dev"/>
+  <text x="1060" y="258" class="th">4-pin PWM fan</text>
+  <text x="1060" y="284" class="t">1: +12 V (red)</text>
+  <text x="1060" y="308" class="t">2: GND (black)</text>
+  <text x="1060" y="332" class="t">3: PWM (blue)</text>
+  <text x="1060" y="356" class="t">4: TACH (green)</text>
+  <text x="1060" y="384" class="t">tach ≈ 6 V, PWM ≈ 8.6 V</text>
+
+  <!-- LEVEL SHIFTER -->
+  <rect x="850" y="450" width="180" height="90" class="sig"/>
+  <text x="866" y="476" class="th">74AHCT125</text>
+  <text x="866" y="498" class="t">3V3 in → 5 V out</text>
+  <text x="866" y="520" class="t">powered from 5 V</text>
+
+  <!-- OPTOCOUPLER -->
+  <rect x="850" y="570" width="180" height="100" class="sig"/>
+  <text x="866" y="596" class="th">PC817 optocoupler</text>
+  <text x="866" y="618" class="t">LED side: fan 6 V</text>
+  <text x="866" y="640" class="t">Transistor: 3V3 GPIO</text>
+  <text x="866" y="662" class="t">isolates voltage domains</text>
+
+  <!-- POWER WIRING -->
+  <path class="pwr" d="M240,90 H1000 V230 H1040"/>
+  <text x="520" y="82" class="lbl">+12 V → fan pin1</text>
+  <path class="pwr" d="M1040,100 H940 V250 H830"/>
+  <text x="846" y="200" class="lbl">5 V → Pi micro-USB</text>
+
+  <!-- GROUND BUS -->
+  <path class="gnd" d="M140,760 H1240"/>
+  <text x="560" y="752" class="t" fill="#070">COMMON GROUND — tie all GND together</text>
+  <path class="gnd" d="M140,146 H260 V760"/>
+  <path class="gnd" d="M1140,146 V760"/>
+  <path class="gnd" d="M140,370 V760"/>
+  <path class="gnd" d="M140,590 V760"/>
+  <path class="gnd" d="M470,760 V480"/>
+  <path class="gnd" d="M1140,400 V760"/>
+  <path class="gnd" d="M835,540 V760"/>
+  <path class="gnd" d="M940,670 V760"/>
+
+  <!-- CONSOLE -->
+  <path class="wire" d="M240,276 H450 V350"/>
+  <text x="270" y="266" class="lbl">TX → GPIO15 / pin10</text>
+  <path class="wire" d="M240,300 H450 V372"/>
+  <text x="270" y="316" class="lbl">RX → GPIO14 / pin8</text>
+
+  <!-- SENSOR -->
+  <path class="wire" d="M240,462 H450 V320"/>
+  <text x="270" y="450" class="lbl">SDA → GPIO2 / pin3</text>
+  <path class="wire" d="M240,510 H450 V342"/>
+  <text x="270" y="530" class="lbl">SCL → GPIO3 / pin5</text>
+  <path class="wire" d="M240,488 H450 V300"/>
+  <text x="270" y="486" class="lbl">VCC → 3V3 / pin1</text>
+
+  <!-- PWM PATH -->
+  <path class="wire" d="M830,392 H850 V495"/>
+  <text x="770" y="384" class="lbl">GPIO18 → level shifter IN</text>
+  <path class="wire" d="M1030,495 H1140 V330"/>
+  <text x="1046" y="486" class="lbl">5 V PWM → fan pin3</text>
+
+  <!-- TACH PATH -->
+  <path class="wire" d="M1040,356 H1000 V600 H1030"/>
+  <text x="1046" y="420" class="lbl">TACH → 1k → PC817 LED</text>
+  <path class="wire" d="M850,620 H830 V420"/>
+  <text x="500" y="610" class="lbl">collector → GPIO17, 10k pull-up to 3V3</text>
+
+  <text x="40" y="820" class="t">Notes: all grounds must be common. Optocoupler input side references fan/12 V ground; output side references Pi ground. Add 2 A fuse on 5 V line and 5.6 V TVS crowbar for protection.</text>
+  <text x="40" y="844" class="t">Set 5 V with a multimeter before connecting the Pi. PWM is 25 kHz on GPIO18; tach uses 2 pulses/rev (RPM = edges × 30).</text>
+</svg>

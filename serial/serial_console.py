@@ -13,13 +13,14 @@ The Pi must first be prepared with enable_uart_on_pi.sh (run once over HDMI).
 Examples:
     python3 serial_console.py --list
     python3 serial_console.py monitor --seconds 20
-    python3 serial_console.py login --password '[REDACTED]'
-    python3 serial_console.py cmd 'uptime' --password '[REDACTED]'
+    BMC_PASSWORD='...' python3 serial_console.py login
+    BMC_PASSWORD='...' python3 serial_console.py cmd 'uptime'
     python3 serial_console.py cmd 'cat /sys/class/hwmon/hwmon0/temp1_input' --json
     python3 serial_console.py script commands.txt --json results.json
-    python3 serial_console.py shell --password '[REDACTED]'
+    BMC_PASSWORD='...' python3 serial_console.py shell
 
-Password can also come from the BMC_PASSWORD environment variable.
+The password is never hard-coded. Pass it with --password or set the
+BMC_PASSWORD environment variable.
 """
 
 import argparse
@@ -33,7 +34,7 @@ import time
 import serial
 from serial.tools import list_ports
 
-FTDI_VIDS = {0x0403, 0x0403}
+FTDI_VIDS = {0x0403}
 LOGIN_RE = re.compile(rb"(?im)(?:login|username)\s*:")
 PASS_RE = re.compile(rb"(?im)password\s*:")
 PROMPT_RE = re.compile(rb"(?m)^[^\r\n]{0,100}(?:#|\$)\s*$")
@@ -285,7 +286,7 @@ def main():
         add("--log", help="append raw traffic to this file")
         add("--trace", action="store_true", help="echo raw serial traffic to stdout")
         add("--user", default="root")
-        add("--password", default=os.environ.get("BMC_PASSWORD", "[REDACTED]"))
+        add("--password", default=os.environ.get("BMC_PASSWORD"))
         add("--timeout", type=float, default=30, help="per-command timeout")
         add("--json", nargs="?", const="-", help="JSON output (optional file)")
 
@@ -339,6 +340,13 @@ def main():
         if args.action == "monitor":
             console.monitor(args.seconds)
             return 0
+
+        if not args.password:
+            print(
+                "No password supplied: use --password or set BMC_PASSWORD.",
+                file=sys.stderr,
+            )
+            return 2
 
         console.login(args.user, args.password)
 
