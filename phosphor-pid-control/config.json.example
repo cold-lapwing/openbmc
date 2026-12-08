@@ -1,0 +1,68 @@
+{
+    "sensors": [
+        {
+            "name": "tmp75",
+            "type": "temp",
+            "readPath": "/xyz/openbmc_project/sensors/temperature/tmp75",
+            "timeout": 5,
+            "ignoreDbusMinMax": true,
+            "unavailableAsFailed": true
+        },
+        {
+            "name": "fan1",
+            "type": "fan",
+            "readPath": "/xyz/openbmc_project/sensors/fan_tach/fan1",
+            "writePath": "/sys/class/hwmon/hwmon2/pwm1",
+            "min": 0,
+            "max": 255,
+            "timeout": 2
+        }
+    ],
+    "zones": [
+        {
+            "id": 1,
+            "minThermalOutput": 0.0,
+            "failsafePercent": 100.0,
+            "pids": [
+                {
+                    "name": "tmp75pid",
+                    "type": "temp",
+                    "inputs": ["tmp75"],
+                    "setpoint": 35.0,
+                    "pid": {
+                        "samplePeriod": 1.0,
+                        "proportionalCoeff": 5.0,
+                        "integralCoeff": 0.5,
+                        "feedFwdOffsetCoeff": 0.0,
+                        "feedFwdGainCoeff": 0.0,
+                        "integralLimit_min": 0.0,
+                        "integralLimit_max": 100.0,
+                        "outLim_min": 0.0,
+                        "outLim_max": 100.0,
+                        "slewNeg": 0.0,
+                        "slewPos": 0.0
+                    }
+                },
+                {
+                    "name": "fan1pid",
+                    "type": "fan",
+                    "inputs": ["fan1"],
+                    "setpoint": 0.0,
+                    "pid": {
+                        "samplePeriod": 0.1,
+                        "proportionalCoeff": 0.0,
+                        "integralCoeff": 0.0,
+                        "feedFwdOffsetCoeff": 0.0,
+                        "feedFwdGainCoeff": 1.0,
+                        "integralLimit_min": 0.0,
+                        "integralLimit_max": 0.0,
+                        "outLim_min": 0.0,
+                        "outLim_max": 100.0,
+                        "slewNeg": 0.0,
+                        "slewPos": 0.0
+                    }
+                }
+            ]
+        }
+    ]
+}

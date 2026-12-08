@@ -100,14 +100,18 @@ The earlier 8.6 V / 6 V readings were a faulty multimeter. The 3.2 V is the
 fan's internal pull-up on the PWM input; the 0.33 V is the tach's unloaded
 open-collector output, which is why the 47 kΩ pull-up is required.
 
-### Phase 2: TMP75 — [ ]
-- [ ] `modprobe lm75`
-- [ ] `echo lm75 0x48 > /sys/bus/i2c/devices/i2c-1/new_device`
-- [ ] `cat /sys/bus/i2c/devices/1-0048/hwmon/hwmon*/temp1_input`
+### Phase 2: TMP75 — [x]
+- [x] `modprobe lm75`
+- [x] `echo lm75 0x48 > /sys/bus/i2c/devices/i2c-1/new_device`
+- [x] `cat /sys/bus/i2c/devices/1-0048/hwmon/hwmon*/temp1_input` → ~25500 mC
+- [x] Published over D-Bus by `phosphor-hwmon` as
+      `/xyz/openbmc_project/sensors/temperature/tmp75`
+      (`Value = 25.5`, `Unit = DegreesC`), auto-started by udev at boot.
 
-**Pass:** reads room temperature in millidegrees and rises when touched.
+**Pass:** reads room temperature in millidegrees and rises when touched. Done;
+SDA/SCL were confirmed correct via a clean register read.
 
-### Phase 3: PWM — [~]
+### Phase 3: PWM — [~] (software done; MOSFET slow test pending)
 - [x] Enable `pwm-bcm2835`; `pwmchip0` at 25 kHz.
 - [x] Controller writes inverted duty and was verified with fake temperature.
 - [x] Bench (Nano) confirms the fan's PWM input is **non-inverted**: higher duty
@@ -125,7 +129,7 @@ open-collector output, which is why the 47 kΩ pull-up is required.
 
 **Pass:** speed follows the command. Some fans keep a minimum speed at 0%.
 
-### Phase 4: Tach — [~]
+### Phase 4: Tach — [~] (software done; fan not attached)
 - [x] Bench (Nano) counts the tach at every speed; RPM tracks duty
       (`fan_test/README.md`). Blue = PWM, green = TACH confirmed.
 - [ ] With the fan powered and GPIO17 disconnected, check the tach node never
@@ -147,62 +151,72 @@ open-collector output, which is why the 47 kΩ pull-up is required.
 
 Config format:
 ```
-name:temp_file:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns:invert
-pair0:/tmp/fake_temp:/sys/class/pwm/pwmchip0:0:17:45000:200:40000:1
+name:temp:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns:invert
+pair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:17:30000:500:40000:1
 ```
+`temp` is a sysfs file or a `@<bus>|<object-path>` phosphor-hwmon reference.
+`fan_control/test_fan_control.sh` covers the math on the host (7/7 pass),
+asserting both the written `duty_cycle` and the printed `PWM=` value.
 
-### Phase 6: Closed loop — [ ]
-- [ ] Use the real TMP75 reading.
-- [ ] Warm and cool the sensor; log temperature, PWM and RPM.
+### Phase 6: Closed loop — [~]
+- [x] Use the real TMP75 reading over D-Bus.
+- [x] Verified: 25.5 °C, setpoint 24 °C, Kp 6 → PWM 9 %, duty 36400.
+- [ ] Warm and cool the sensor with the **fan attached**; log temperature, PWM
+      and RPM in both directions.
 
-**Pass:** PWM and RPM follow temperature in both directions.
+**Pass:** PWM and RPM follow temperature in both directions. PWM math is
+verified; the RPM half waits on the fan.
 
-### Phase 7: Service — [ ]
-Starting point for `/etc/systemd/system/fan-control.service`:
+### Phase 7: Service — [x]
+Installed as two units (sources in `fan_control/systemd/`):
 
 ```ini
-[Unit]
-Description=Closed-loop fan control
+# fan-hw-init.service (oneshot, RemainAfterExit=yes)
+ExecStart=/usr/bin/fan_hw_init.sh
 
-[Service]
-Environment=REAL_MODE=1
-ExecStart=/bin/sh /usr/bin/fan_control.sh
-# Inverted stage: duty 0 means full speed
+# fan-control.service (Restart=always)
+EnvironmentFile=-/etc/fan-control/fan-control.env
+ExecStart=/usr/bin/fan_control.sh
 ExecStopPost=/bin/sh -c 'echo 0 > /sys/class/pwm/pwmchip0/pwm0/duty_cycle'
-Restart=always
-RestartSec=2
-
-[Install]
-WantedBy=multi-user.target
 ```
 
-This covers one pair and assumes `pwm0` is already exported and enabled.
+`fan_hw_init.sh` loads the modules, binds the TMP75, writes the
+phosphor-hwmon env file, waits for the D-Bus value, exports `pwm0` at 25 kHz
+and sets `duty 0` (full speed) as the safe default.
 
 **Pass:** starts at boot; `systemctl stop` leaves the fan at full speed.
+Verified across a cold reboot: all units active with no manual commands.
 
-### Phase 8: phosphor-pid-control — [ ]
-- [ ] Stop and disable the shell controller.
-- [ ] Expose temperature and tach to D-Bus.
-- [ ] Write the `swampd` JSON config for one zone, including a failsafe speed.
-- [ ] Confirm how the inverted PWM will be handled before enabling it.
-- [ ] Add a second pair by configuration only (simulated input is a useful
-      first test).
+### Phase 8: phosphor-pid-control — [documented limitation]
+- [x] Researched the `swampd` JSON schema (`sensors` + `zones`).
+- [x] Confirmed the blocker: swampd reads D-Bus sensors but only writes an
+      **hwmon** `pwmN` path. The Pi's PWM is a **cdev**
+      (`/sys/class/pwm/pwmchip0/pwm0`) and the stock image has no `pwm-fan`
+      hwmon node, so swampd cannot drive this fan.
+- [x] Left `phosphor-pid-control/config.json.example` + `README.md` as the
+      reference for a platform that does expose `pwm-fan` (invert polarity in
+      the device tree; swampd has no invert option).
+- [x] `fan-control.service` remains the validated controller.
 
-### Phase 9: Image and evidence — [ ]
-- [ ] Put modules, boot settings, services and configs in a Yocto layer.
-- [ ] Flash a fresh card and verify without manual steps.
-- [ ] Capture live temperature, PWM and tach output.
+The D-Bus sensor half is done; only the output half is unavailable.
+Multi-pair remains config-only (`pairs.conf`) in the shell controller.
+
+### Phase 9: Image and evidence — [~]
+- [x] Yocto layer `meta-swfw/`: `fan-control.bb` + image bbappend.
+- [x] Evidence-capture harness `evidence/capture.sh` + `commands.txt`.
+- [ ] Flash a fresh card from the layer and verify without manual steps.
+- [ ] Capture live temperature, PWM and tach output with the fan attached.
 
 ## 6. Acceptance criteria
 
-| Criterion | Phase |
-|---|---|
-| Custom OpenBMC image with services | 9 |
-| I2C sensor through a sensor daemon, extensible | 2, 8 |
-| Closed-loop PWM with swappable algorithm | 5, 6, 8 |
-| Tach verified against commanded PWM | 4, 6 |
-| Multiple pairs without core changes | 8 |
-| Live terminal display | 6, 9 |
+| Criterion | Phase | Status |
+|---|---|---|
+| Custom OpenBMC image with services | 9 | Layer written; fresh-card flash pending |
+| I2C sensor through a sensor daemon, extensible | 2, 8 | Done via phosphor-hwmon |
+| Closed-loop PWM with swappable algorithm | 5, 6, 8 | Done (3 algorithms, D-Bus input) |
+| Tach verified against commanded PWM | 4, 6 | Bench-verified; Pi fan attach pending |
+| Multiple pairs without core changes | 8 | Supported by `pairs.conf` |
+| Live terminal display | 6, 9 | Done (`TEMP`/`PWM`/`TACH` line) |
 
 ## 7. Suggestions
 
@@ -239,3 +253,5 @@ This covers one pair and assumes `pwm0` is already exported and enabled.
 - [x] `PROJECT.md` sections 2, 5 and 7
 - [x] Remove the root password from `PROJECT.md`
 - [x] `fan_control.sh`: inversion, `gpiomon` tach, failsafe, `MIN_PWM`
+- [x] `UPDATE_PLAN.md`: mark phases and record the swampd/PWM limitation
+- [x] Add `meta-swfw/`, `phosphor-pid-control/`, `evidence/` and the units

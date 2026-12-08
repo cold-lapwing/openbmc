@@ -1,0 +1,14 @@
+[Unit]
+Description=Fan subsystem bring-up (PWM, TMP75, phosphor-hwmon)
+After=local-fs.target
+Before=fan-control.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fan_hw_init.sh
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

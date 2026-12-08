@@ -1,0 +1,18 @@
+[Unit]
+Description=Closed-loop PWM fan control (temperature from phosphor-hwmon)
+After=fan-hw-init.service
+Requires=fan-hw-init.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/fan-control/fan-control.env
+ExecStart=/usr/bin/fan_control.sh
+# Inverted stage: duty 0 means full speed, so a stopped controller still cools.
+ExecStopPost=/bin/sh -c 'echo 0 > /sys/class/pwm/pwmchip0/pwm0/duty_cycle 2>/dev/null || true'
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

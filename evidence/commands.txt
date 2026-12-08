@@ -1,0 +1,24 @@
+uname -a
+cat /etc/os-release
+echo "== services =="
+systemctl is-active fan-hw-init.service fan-control.service
+systemctl is-active 'xyz.openbmc_project.Hwmon@-devices-platform-soc-3f804000.i2c-i2c\x2d1-1\x2d0048.service'
+echo "== modules =="
+lsmod
+echo "== i2c =="
+i2cdetect -y 1
+echo "== phosphor-hwmon config =="
+cat /etc/default/obmc/hwmon/devices/platform/soc/3f804000.i2c/i2c-1/1-0048.conf
+echo "== sensor (D-Bus) =="
+busctl get-property xyz.openbmc_project.Hwmon-1.Hwmon1 /xyz/openbmc_project/sensors/temperature/tmp75 xyz.openbmc_project.Sensor.Value Value
+busctl get-property xyz.openbmc_project.Hwmon-1.Hwmon1 /xyz/openbmc_project/sensors/temperature/tmp75 xyz.openbmc_project.Sensor.Value Unit
+echo "== pwm =="
+cat /sys/class/pwm/pwmchip0/pwm0/period
+cat /sys/class/pwm/pwmchip0/pwm0/duty_cycle
+cat /sys/class/pwm/pwmchip0/pwm0/enable
+echo "== pairs.conf =="
+cat /etc/fan-control/pairs.conf
+echo "== fan-control log =="
+journalctl -u fan-control.service -n 6 --no-pager
+echo "== fan-hw-init log =="
+journalctl -u fan-hw-init.service -n 8 --no-pager
