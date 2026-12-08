@@ -62,5 +62,33 @@ run_case "pid 50C first pass"    pid           50000   45000  200  1  1    0   1
 run_case "failsafe missing temp" proportional  MISSING 45000  200  1  1    0   100
 run_case "min_pwm floors 40C"    proportional  40000   45000  200  1  1    40  40
 
+# Stall detection needs tach: with TACH_ENABLE=0 and STALL_DETECT=1, three
+# passes above the setpoint must stay at 45% and never print STALL.
+T=$(mktemp -d)
+mkdir -p "$T/pwmchip0/pwm0"
+: > "$T/pwmchip0/export"
+echo 0 > "$T/pwmchip0/pwm0/period"
+echo 0 > "$T/pwmchip0/pwm0/duty_cycle"
+echo 0 > "$T/pwmchip0/pwm0/enable"
+echo 28000 > "$T/temp"
+printf 'pair_test:%s/temp:%s/pwmchip0:0:17:26500:3000:%s:1\n' \
+    "$T" "$T" "$PERIOD" > "$T/pairs.conf"
+rm -f /tmp/fan_pid_pair_test /tmp/fan_stall_pair_test
+stall=0
+i=0
+while [ "$i" -lt 3 ]; do
+    out=$(REAL_MODE=1 TACH_ENABLE=0 STALL_DETECT=1 FAN_ONCE=1 \
+        FAN_CONFIG="$T/pairs.conf" sh "$CTRL" 2>&1)
+    echo "$out" | grep -q STALL && stall=1
+    i=$((i + 1))
+done
+got=$(cat "$T/pwmchip0/pwm0/duty_cycle" 2>/dev/null)
+if [ "$stall" = "0" ] && [ "$got" = "22000" ]; then
+    pass=$((pass + 1)); printf 'PASS  %-28s stall gated by tach\n' "no false stall"
+else
+    fail=$((fail + 1)); printf 'FAIL  %-28s stall=%s duty=%s\n' "no false stall" "$stall" "$got"
+fi
+rm -rf "$T"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

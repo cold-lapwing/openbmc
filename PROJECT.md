@@ -120,7 +120,8 @@ the 2N7000 stage (GPIO high → fan low).
   commands **100 %** (no fake ramp).
 - **Minimum PWM:** `MIN_PWM=<percent>` floors the effective/reported speed.
 - **Stall detection:** three consecutive zero-RPM reads while commanded on
-  raises a `STALL` flag and forces 100 %.
+  raises a `STALL` flag and forces 100 %. It runs only when `TACH_ENABLE=1`;
+  with the tach disabled a zero reading means "not wired", not "stalled".
 - **Bench switches:** `TACH_ENABLE=0`, `STALL_DETECT=0`, `FAN_ONCE=1` (one pass).
 - **Live display:** `pair0  TEMP=25500 mC  PWM=9%  TACH=0 RPM`.
 
@@ -199,7 +200,8 @@ stock `phosphor-hwmon` daemon:
   `0x48`; writes the phosphor-hwmon env file; triggers and waits for the D-Bus
   sensor; exports `pwm0` at 25 kHz; links `/run/fan/temp0`.
 - `fan-control.service` (`Restart=always`) runs `/usr/bin/fan_control.sh` with
-  `/etc/fan-control/fan-control.env` (`REAL_MODE=1`, proportional, 1 s loop).
+  `/etc/fan-control/fan-control.env` (`REAL_MODE=1`, proportional, 1 s loop,
+  `TACH_ENABLE=0`/`STALL_DETECT=0` until the fan is wired).
 - Both are enabled. After a cold reboot the boot log showed `fan-hw-init`
   active, `phosphor-hwmon` active, `fan-control` active, and
   `TEMP=25500 mC  PWM=0 %` with no manual commands.
@@ -281,12 +283,12 @@ Fan pin order (checked against a PC header): **1 GND (black), 2 +12 V
 | `fan_control/phosphor-hwmon.conf` | Per-device `HW_SENSOR_ID`/`LABEL_temp1` env file |
 | `fan_control/systemd/fan-hw-init.service` | Oneshot bring-up unit |
 | `fan_control/systemd/fan-control.service` | Controller daemon unit |
-| `fan_control/systemd/fan-control.env` | Controller environment |
+| `fan_control/systemd/fan-control.env` | Controller environment (tach/stall off until wired) |
 | `fan_control/test_fan_control.sh` | Host test suite (duty + printed PWM) |
 | `meta-swfw/` | Yocto layer: recipe + image bbappend |
 | `phosphor-pid-control/` | swampd reference config + limitation notes |
 | `evidence/capture.sh`, `commands.txt` | Serial evidence capture harness |
-| `evidence/evidence-20261208-194709.json` | Baseline capture: services, D-Bus sensor, PWM, logs |
+| `evidence/evidence-20261208-195231.json` | Baseline capture: services, D-Bus sensor, PWM, env, logs |
 | `serial/install_fan_control.txt` | Hex transfer script used to deploy the controller |
 | `serial/install_fan_hw_init.txt` | Hex transfer script for the bring-up script |
 | `serial/install_services.txt` | Hex transfer + enablement for units/configs |

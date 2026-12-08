@@ -41,7 +41,7 @@
   },
   {
     "command": "cat /etc/default/obmc/hwmon/devices/platform/soc/3f804000.i2c/i2c-1/1-0048.conf",
-    "output": "Starting Phosphor LED Group Management Daemon...\ncat /etc/default/obmc/hwmon/devices/platform/soc/3f80 4000.i2c/i2c-1/1-0048.conf\nHW_SENSOR_ID=1\nINTERVAL=1000000\nLABEL_temp1=tmp75"
+    "output": "cat /etc/default/obmc/hwmon/devices/platform/soc/3f80 4000.i2c/i2c-1/1-0048.conf\nHW_SENSOR_ID=1\nINTERVAL=1000000\nLABEL_temp1=tmp75"
   },
   {
     "command": "echo \"== sensor (D-Bus) ==\"",
@@ -49,7 +49,7 @@
   },
   {
     "command": "busctl get-property xyz.openbmc_project.Hwmon-1.Hwmon1 /xyz/openbmc_project/sensors/temperature/tmp75 xyz.openbmc_project.Sensor.Value Value",
-    "output": "busctl get-property xyz.openbmc_project.Hwmon-1.Hwmon 1 /xyz/openbmc_project/sensors/temperature/tmp75 xyz.openbmc_project.Sensor.Valu e Value\nd 26"
+    "output": "busctl get-property xyz.openbmc_project.Hwmon-1.Hwmon 1 /xyz/openbmc_project/sensors/temperature/tmp75 xyz.openbmc_project.Sensor.Valu e Value\nd 25.5"
   },
   {
     "command": "busctl get-property xyz.openbmc_project.Hwmon-1.Hwmon1 /xyz/openbmc_project/sensors/temperature/tmp75 xyz.openbmc_project.Sensor.Value Unit",
@@ -80,12 +80,20 @@
     "output": "# Fan control pairs. One line per fan/sensor pair.\n# Format:\n#   name:temp:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns:invert\n#\n# temp is either a sysfs file (e.g. /run/fan/temp0) or a phosphor-hwmon D-Bus\n# reference \"@<bus>|<object-path>\". The line below uses the TMP75 published by\n# phosphor-hwmon.\n#\n# Finger-heat demo tuning (no 45 C source available):\n#   Room air reads ~25.5 C; a finger over the TMP75 typically reaches ~30-33 C.\n#   Setpoint 26.5 C with 30 %/C gain gives a clear, audible ramp:\n#     25.5 C -> 0 % (fan idles), 27 C -> 15 %, 28 C -> 45 %,\n#     29 C -> 75 %, >=29.5 C -> 100 %.\n#   For the original 45 C target use setpoint 45000 and gain 200 (5 %/C):\n#     pair0:...:45000:200:40000:1\npair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:17:26500:3000:40000:1\n#\n# A second pair is added purely by config (no code changes):\n# pair1:@xyz.openbmc_project.Hwmon-2.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:1:18:26500:3000:40000:1"
   },
   {
+    "command": "echo \"== fan-control env ==\"",
+    "output": "== fan-control env =="
+  },
+  {
+    "command": "cat /etc/fan-control/fan-control.env",
+    "output": "# Environment for fan-control.service. Sourced by systemd.\nREAL_MODE=1\nALGORITHM=proportional\nFAN_INTERVAL=1\nFAN_CONFIG=/etc/fan-control/pairs.conf\nMIN_PWM=0\n# The fan is not wired to GPIO17 yet, so tach reads 0. Keep both off until it\n# is: enabling stall detection with no tach signal would force 100% on the\n# first warm reading. Set both to 1 once the fan tach is connected.\nTACH_ENABLE=0\nSTALL_DETECT=0"
+  },
+  {
     "command": "echo \"== fan-control log ==\"",
     "output": "== fan-control log =="
   },
   {
     "command": "journalctl -u fan-control.service -n 6 --no-pager",
-    "output": "Mar 13 22:51:47 raspberrypi0-2w-64 fan_control.sh[2291]: pair0  TEMP=26000 mC  PWM=0%  TACH=0 RPM\nMar 13 22:51:49 raspberrypi0-2w-64 fan_control.sh[2291]: pair0  TEMP=26000 mC  PWM=0%  TACH=0 RPM\nMar 13 22:51:51 raspberrypi0-2w-64 fan_control.sh[2291]: pair0  TEMP=26000 mC  PWM=0%  TACH=0 RPM\nMar 13 22:51:53 raspberrypi0-2w-64 fan_control.sh[2291]: pair0  TEMP=26000 mC  PWM=0%  TACH=0 RPM\nMar 13 22:51:55 raspberrypi0-2w-64 fan_control.sh[2291]: pair0  TEMP=26000 mC  PWM=0%  TACH=0 RPM\nMar 13 22:51:57 raspberrypi0-2w-64 fan_control.sh[2291]: pair0  TEMP=26000 mC  PWM=0%  TACH=0 RPM"
+    "output": "Mar 13 22:57:16 raspberrypi0-2w-64 fan_control.sh[4415]: pair0  TEMP=25500 mC  PWM=0%  TACH=0 RPM\nMar 13 22:57:17 raspberrypi0-2w-64 fan_control.sh[4415]: pair0  TEMP=25500 mC  PWM=0%  TACH=0 RPM\nMar 13 22:57:18 raspberrypi0-2w-64 fan_control.sh[4415]: pair0  TEMP=25500 mC  PWM=0%  TACH=0 RPM\nMar 13 22:57:19 raspberrypi0-2w-64 fan_control.sh[4415]: pair0  TEMP=25500 mC  PWM=0%  TACH=0 RPM\nMar 13 22:57:20 raspberrypi0-2w-64 fan_control.sh[4415]: pair0  TEMP=25500 mC  PWM=0%  TACH=0 RPM\nMar 13 22:57:21 raspberrypi0-2w-64 fan_control.sh[4415]: pair0  TEMP=25500 mC  PWM=0%  TACH=0 RPM"
   },
   {
     "command": "echo \"== fan-hw-init log ==\"",
@@ -93,6 +101,6 @@
   },
   {
     "command": "journalctl -u fan-hw-init.service -n 8 --no-pager",
-    "output": "Mar 13 22:49:16 raspberrypi0-2w-64 systemd[1]: Stopping Fan subsystem bring-up (PWM, TMP75, phosphor-hwmon)...\nMar 13 22:49:16 raspberrypi0-2w-64 systemd[1]: Starting Fan subsystem bring-up (PWM, TMP75, phosphor-hwmon)...\nMar 13 22:49:16 raspberrypi0-2w-64 fan_hw_init.sh[1346]: fan_hw_init: TMP75 present, bound at 0x48\nMar 13 22:49:16 raspberrypi0-2w-64 fan_hw_init.sh[1346]: fan_hw_init: phosphor-hwmon value: d 26\nMar 13 22:49:16 raspberrypi0-2w-64 fan_hw_init.sh[1346]: fan_hw_init: phosphor-hwmon: xyz.openbmc_project.Hwmon-1.Hwmon1 /temperature/tmp75\nMar 13 22:49:16 raspberrypi0-2w-64 fan_hw_init.sh[1346]: fan_hw_init: pwm0 period=40000 duty=0 enable=1\nMar 13 22:49:16 raspberrypi0-2w-64 fan_hw_init.sh[1346]: fan_hw_init: temp0 -> /sys/class/hwmon/hwmon1/temp1_input (26000 mC)\nMar 13 22:49:16 raspberrypi0-2w-64 systemd[1]: Finished Fan subsystem bring-up (PWM, TMP75, phosphor-hwmon)."
+    "output": "Mar 13 22:55:44 raspberrypi0-2w-64 systemd[1]: Stopping Fan subsystem bring-up (PWM, TMP75, phosphor-hwmon)...\nMar 13 22:55:44 raspberrypi0-2w-64 systemd[1]: Starting Fan subsystem bring-up (PWM, TMP75, phosphor-hwmon)...\nMar 13 22:55:44 raspberrypi0-2w-64 fan_hw_init.sh[4196]: fan_hw_init: TMP75 present, bound at 0x48\nMar 13 22:55:44 raspberrypi0-2w-64 fan_hw_init.sh[4196]: fan_hw_init: phosphor-hwmon value: d 25.5\nMar 13 22:55:44 raspberrypi0-2w-64 fan_hw_init.sh[4196]: fan_hw_init: phosphor-hwmon: xyz.openbmc_project.Hwmon-1.Hwmon1 /temperature/tmp75\nMar 13 22:55:44 raspberrypi0-2w-64 fan_hw_init.sh[4196]: fan_hw_init: pwm0 period=40000 duty=0 enable=1\nMar 13 22:55:44 raspberrypi0-2w-64 fan_hw_init.sh[4196]: fan_hw_init: temp0 -> /sys/class/hwmon/hwmon1/temp1_input (25500 mC)\nMar 13 22:55:44 raspberrypi0-2w-64 systemd[1]: Finished Fan subsystem bring-up (PWM, TMP75, phosphor-hwmon)."
   }
 ]

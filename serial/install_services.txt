@@ -18,8 +18,9 @@ chmod 0644 /etc/systemd/system/fan-control.service
 rm -f /tmp/f2.hex
 rm -f /tmp/f3.hex
 echo -n '2320456e7669726f6e6d656e7420666f722066616e2d636f6e74726f6c2e736572766963652e20536f75726365642062792073797374656d642e0a5245414c5f4d4f44453d310a414c474f524954484d3d70726f706f7274696f6e616c0a46414e5f494e54455256414c3d310a46414e5f434f4e4649473d' >> /tmp/f3.hex
-echo -n '2f6574632f66616e2d636f6e74726f6c2f70616972732e636f6e660a0a2320546163682f7374616c6c20617265206d65616e696e6766756c206f6e6c79206f6e6365207468652066616e20697320776972656420746f204750494f31372e0a544143485f454e41424c453d310a5354414c4c5f4445544543' >> /tmp/f3.hex
-echo -n '543d310a4d494e5f50574d3d300a' >> /tmp/f3.hex
+echo -n '2f6574632f66616e2d636f6e74726f6c2f70616972732e636f6e660a4d494e5f50574d3d300a0a23205468652066616e206973206e6f7420776972656420746f204750494f3137207965742c20736f207461636820726561647320302e204b65657020626f7468206f666620756e74696c2069740a232069' >> /tmp/f3.hex
+echo -n '733a20656e61626c696e67207374616c6c20646574656374696f6e2077697468206e6f2074616368207369676e616c20776f756c6420666f7263652031303025206f6e207468650a23206669727374207761726d2072656164696e672e2053657420626f746820746f2031206f6e6365207468652066616e' >> /tmp/f3.hex
+echo -n '207461636820697320636f6e6e65637465642e0a544143485f454e41424c453d300a5354414c4c5f4445544543543d300a' >> /tmp/f3.hex
 xxd -r -p /tmp/f3.hex > /etc/fan-control/fan-control.env
 chmod 0644 /etc/fan-control/fan-control.env
 rm -f /tmp/f3.hex
@@ -46,12 +47,13 @@ chmod 0644 /etc/default/obmc/hwmon/devices/platform/soc/3f804000.i2c/i2c-1/1-004
 rm -f /tmp/f5.hex
 systemctl daemon-reload
 systemctl enable fan-hw-init.service fan-control.service
+systemctl reset-failed fan-hw-init.service fan-control.service 2>/dev/null
 systemctl restart fan-hw-init.service
 sleep 1
 systemctl restart fan-control.service
-sleep 3
-systemctl --no-pager --lines=0 status fan-hw-init.service fan-control.service
-echo '--- hwmon ---'
-busctl get-property xyz.openbmc_project.Hwmon-1.Hwmon1 /xyz/openbmc_project/sensors/temperature/tmp75 xyz.openbmc_project.Sensor.Value Value
-echo '--- fan log ---'
-journalctl -u fan-control.service -n 3 --no-pager
+sleep 4
+systemctl --no-pager --lines=0 status fan-control.service
+echo '--- env ---'
+cat /etc/fan-control/fan-control.env
+echo '--- log ---'
+journalctl -u fan-control.service -n 4 --no-pager

@@ -18,6 +18,8 @@ cat /sys/class/pwm/pwmchip0/pwm0/duty_cycle
 cat /sys/class/pwm/pwmchip0/pwm0/enable
 echo "== pairs.conf =="
 cat /etc/fan-control/pairs.conf
+echo "== fan-control env =="
+cat /etc/fan-control/fan-control.env
 echo "== fan-control log =="
 journalctl -u fan-control.service -n 6 --no-pager
 echo "== fan-hw-init log =="

@@ -198,9 +198,11 @@ while true; do
         write_pwm "$chip" "$num" "$pwm" "$period" "$invert"
         rpm=$(read_rpm "$tach")
 
-        # Stall detection: several zero readings while commanded on.
+        # Stall detection: several zero readings while commanded on. It needs a
+        # tach signal to mean anything; with TACH_ENABLE=0 (fan not wired) a
+        # zero RPM reading must not be mistaken for a stall.
         stall=0
-        if [ "$STALL_DETECT" = "1" ]; then
+        if [ "$STALL_DETECT" = "1" ] && [ "$TACH_ENABLE" = "1" ]; then
             state=/tmp/fan_stall_$name
             zero=0
             [ -f "$state" ] && zero=$(cat "$state")
