@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 *.wic
 *.wic.bz2
+
+# PlatformIO build output
+.pio/
