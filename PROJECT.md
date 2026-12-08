@@ -101,7 +101,7 @@ Config format — one pair per line, so additional sensor/fan pairs need no
 core logic changes:
 ```
 name:temp:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns:invert
-pair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:17:30000:500:40000:1
+pair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:17:26500:3000:40000:1
 ```
 `temp` is either a sysfs file containing millidegrees, or a phosphor-hwmon
 D-Bus reference `@<bus>|<object-path>` read with `busctl`. `invert` is `1` for
@@ -139,6 +139,30 @@ Verified results (inverted stage, 25 kHz):
 | **25.5 °C real TMP75, setpoint 24 °C, Kp 6** | proportional | **9 %** | **36400** |
 
 `fan_control/test_fan_control.sh` covers all of these on the host (7/7 pass).
+
+#### Finger-heat demo tuning (no 45 °C source)
+The room air reading is ~25.5 °C, so the default pair is tuned for a finger
+placed directly on the TMP75 instead of a 45 °C target: setpoint **26.5 °C**,
+gain **30 %/°C** (`26500:3000`). The controller was run against fake inputs to
+confirm the curve:
+
+| Sensor | Commanded PWM | duty_cycle (inverted) |
+|---|---|---|
+| 25.5 °C (room) | 0 % | 40000 |
+| 27.0 °C | 15 % | 34000 |
+| 28.0 °C | 45 % | 22000 |
+| 29.0 °C | 75 % | 10000 |
+| ≥ 29.5 °C | 100 % | 0 |
+
+So the fan idles at room temperature and ramps to full speed as the finger
+warms the sensor (skin contact typically reaches 30–33 °C). If the response
+saturates too early or stays too quiet, edit only the last two numeric fields
+in `/etc/fan-control/pairs.conf`:
+- too sensitive: raise `setpoint_mC` (e.g. `27500`) or lower `kp_x100` (`2000`);
+- not enough movement: lower `setpoint_mC` (`26000`) or raise `kp_x100` (`4000`).
+
+For the original 45 °C target, restore `45000:200` (5 %/°C). No code change is
+needed; `systemctl restart fan-control` reloads the config.
 
 ### 4.4 phosphor-hwmon sensor integration (done)
 The TMP75 is bound as `lm75` at `i2c-1 0x48` and published on D-Bus by the

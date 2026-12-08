@@ -161,8 +161,10 @@ asserting both the written `duty_cycle` and the printed `PWM=` value.
 ### Phase 6: Closed loop — [~]
 - [x] Use the real TMP75 reading over D-Bus.
 - [x] Verified: 25.5 °C, setpoint 24 °C, Kp 6 → PWM 9 %, duty 36400.
-- [ ] Warm and cool the sensor with the **fan attached**; log temperature, PWM
-      and RPM in both directions.
+- [x] Retuned for a finger-heat demo (no 45 °C source): setpoint 26.5 °C,
+      gain 30 %/°C → 0 % at room air, 45 % at 28 °C, 100 % by ~29.5 °C.
+- [ ] Warm with a finger and cool again with the **fan attached**; log
+      temperature, PWM and RPM in both directions.
 
 **Pass:** PWM and RPM follow temperature in both directions. PWM math is
 verified; the RPM half waits on the fan.
