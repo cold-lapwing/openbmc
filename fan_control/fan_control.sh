@@ -133,12 +133,18 @@ write_pwm() {
 
 # Count falling edges in one second. gpiomon is preferred; sysfs polling is
 # a fallback and may miss fast pulses.
+#
+# The fan tach is open-collector, so the line needs a pull-up. The external
+# 47 kOhm resistors read marginal against the SoC, so enable the internal
+# pull-up too when the installed gpiomon supports it.
 read_rpm() {
     bcm=$1
     [ "$TACH_ENABLE" = "1" ] || { echo 0; return 0; }
     if command -v gpiomon >/dev/null 2>&1; then
         tmp=/tmp/gpiomon_$$
-        gpiomon -f -F '%e' gpiochip0 "$bcm" > "$tmp" 2>/dev/null &
+        bias=
+        gpiomon --help 2>&1 | grep -q -- '--bias' && bias='-B pull-up'
+        gpiomon $bias -f -F '%e' gpiochip0 "$bcm" > "$tmp" 2>/dev/null &
         gp=$!
         sleep 1
         kill "$gp" 2>/dev/null

@@ -62,7 +62,7 @@ duty does not stop the fan (it idles ~2000 RPM).
 ### Tach
 
 ```
-3V3 (pin 17) ──[47 kΩ]──┬── GPIO17 (pin 11)
+3V3 (pin 17) ──[47 kΩ]──┬── GPIO27 (pin 13)
                         │
                      Fan TACH (green)
 ```
@@ -70,7 +70,7 @@ duty does not stop the fan (it idles ~2000 RPM).
 The tach is open-collector with no internal pull-up (bench: 0.33 V unloaded),
 so the 47 kΩ is the pull-up and the node stays ≤ 3.3 V. A series 1N4148 is
 optional protection (anode to GPIO, cathode/band to fan); it adds ~0.5 V to the
-low level. Disable any GPIO17 internal pull-down.
+low level. The controller also enables the GPIO27 internal pull-up.
 
 ### Other connections
 
@@ -132,9 +132,9 @@ SDA/SCL were confirmed correct via a clean register read.
 ### Phase 4: Tach — [~] (software done; fan not attached)
 - [x] Bench (Nano) counts the tach at every speed; RPM tracks duty
       (`fan_test/README.md`). Blue = PWM, green = TACH confirmed.
-- [ ] With the fan powered and GPIO17 disconnected, check the tach node never
+- [ ] With the fan powered and GPIO27 disconnected, check the tach node never
       exceeds 3.3 V (needs the 1N4148 + 47 kΩ clamp; the Nano used 5 V).
-- [ ] Connect GPIO17 and detect pulses with `gpiomon -f gpiochip0 17`.
+- [ ] Connect GPIO27 and detect pulses with `gpiomon -f gpiochip0 27`.
 - [ ] If available, check the low level with an oscilloscope. Aim for below
       0.8 V.
 
@@ -152,7 +152,7 @@ SDA/SCL were confirmed correct via a clean register read.
 Config format:
 ```
 name:temp:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns:invert
-pair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:17:30000:500:40000:1
+pair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:27:30000:500:40000:1
 ```
 `temp` is a sysfs file or a `@<bus>|<object-path>` phosphor-hwmon reference.
 `fan_control/test_fan_control.sh` covers the math on the host (7/7 pass),

@@ -60,7 +60,7 @@ GND ───────────────────────┴─�
 ## TACH — 47 kΩ pull-up (1N4148 optional)
 
 ```
-3V3 (pin 17) ──[47 kΩ]──┬── GPIO17 (pin 11)
+3V3 (pin 17) ──[47 kΩ]──┬── GPIO27 (pin 13)
                         │
                      fan TACH (green)
 ```
@@ -76,8 +76,9 @@ GND ───────────────────────┴─�
   (~0.5 V, still under the ~0.8 V input-low threshold) but blocks a
   hypothetical push-pull or higher-voltage tach. Fit it only if you suspect
   that; the measured fan is open-collector.
-- Disable any GPIO17 **internal pull-down**; the 47 kΩ is the pull-up (an
-  internal pull-up is harmless, but not required).
+- There is no external pull-down on GPIO27; the controller enables the SoC
+  **internal pull-up** as well (`gpiomon -B pull-up`), because the 47 kΩ alone
+  reads marginal on this board. Do not fit a pull-down.
 - RPM: 2 pulses per revolution, so `RPM = falling edges per second × 30`.
   Count with `gpiomon -f` (or a kernel driver), not shell polling.
 
@@ -85,7 +86,7 @@ GND ───────────────────────┴─�
 
 ```
 fan TACH ──[1 kΩ]── PC817 LED anode; LED cathode → fan GND
-PC817 emitter → Pi GND; collector → GPIO17 with 10 kΩ pull-up to 3V3
+PC817 emitter → Pi GND; collector → GPIO27 with 10 kΩ pull-up to 3V3
 ```
 
 This also works, but needs two supplies' grounds to stay separate, whereas the
@@ -101,9 +102,9 @@ direct pull-up version assumes a common ground.
 | TMP75 VCC | 1 | 3V3 | sensor power |
 | TMP75 SDA | 3 | GPIO2 | I2C1 data |
 | TMP75 SCL | 5 | GPIO3 | I2C1 clock |
-| 3V3 (tach pull-up) | 17 | 3V3 | 47 kΩ to GPIO17 |
+| 3V3 (tach pull-up) | 17 | 3V3 | 47 kΩ to GPIO27 |
 | PWM | 12 | GPIO18 | hardware PWM0, 25 kHz, inverted |
-| TACH | 11 | GPIO17 | 47 kΩ pull-up (1N4148 optional), falling edges |
+| TACH | 13 | GPIO27 | 47 kΩ pull-up (1N4148 optional), falling edges |
 
 TMP75: A0, A1, A2 → GND (address `0x48`).
 
@@ -116,6 +117,6 @@ TMP75: A0, A1, A2 → GND (address `0x48`).
 3. Build the 2N7000 stage with GPIO18 disconnected; the fan should run full
    speed (gate at 0 V, PWM input idles at 3.2 V).
 4. With the 47 kΩ pull-up to 3V3 the tach node cannot exceed 3.3 V; confirm,
-   then connect GPIO17.
+   then connect GPIO27 (pin 13).
 5. Connect the Pi and verify `RPM` tracks the commanded PWM before closing the
    loop. See `fan_test/README.md` for the reference PWM→RPM table.

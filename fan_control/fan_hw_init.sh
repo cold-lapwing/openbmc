@@ -100,14 +100,15 @@ for hw in /sys/class/hwmon/hwmon*; do
         break
     fi
 done
-if [ -z "$TMP" ] && [ -f /sys/class/hwmon/hwmon0/temp1_input ]; then
-    TMP=/sys/class/hwmon/hwmon0/temp1_input
-fi
 if [ -n "$TMP" ]; then
     ln -sfn "$TMP" /run/fan/temp0
     log "temp0 -> $TMP ($(cat "$TMP" 2>/dev/null) mC)"
 else
-    log "no temperature source found"
+    # Do NOT fall back to /sys/class/hwmon/hwmon0: that is the SoC thermal
+    # zone (cpu_thermal), not the TMP75. Publishing it would hide a dead
+    # sensor and feed the loop the wrong temperature.
+    rm -f /run/fan/temp0
+    log "no tmp75/lm75 temperature source found"
     exit 1
 fi
 

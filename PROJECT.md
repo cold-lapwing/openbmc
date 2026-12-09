@@ -101,7 +101,7 @@ Config format — one pair per line, so additional sensor/fan pairs need no
 core logic changes:
 ```
 name:temp:pwm_chip_dir:pwm_number:tach_gpio:setpoint_mC:kp_x100:period_ns:invert
-pair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:17:26500:3000:40000:1
+pair0:@xyz.openbmc_project.Hwmon-1.Hwmon1|/xyz/openbmc_project/sensors/temperature/tmp75:/sys/class/pwm/pwmchip0:0:27:26500:3000:40000:1
 ```
 `temp` is either a sysfs file containing millidegrees, or a phosphor-hwmon
 D-Bus reference `@<bus>|<object-path>` read with `busctl`. `invert` is `1` for
@@ -256,11 +256,12 @@ Fan pin order (checked against a PC header): **1 GND (black), 2 +12 V
   GPIO. The fan PWM input pulls itself to ~3.2 V, so the drain needs no
   external pull-up (disconnected = full speed). 0 % duty does **not** stop the
   fan (it idles ~2000 RPM).
-- **TACH:** 3V3/pin17 → 47 kΩ → GPIO17/pin11 and fan TACH (green). The tach is
+- **TACH:** 3V3/pin17 → 47 kΩ → GPIO27/pin13 and fan TACH (green). The tach is
   open-collector with no internal pull-up, so the 47 kΩ is the pull-up and the
   node stays ≤ 3.3 V. A series 1N4148 is **optional** protection only (the bench
   read the tach on a plain pull-up).
-- Disable any GPIO17 internal pull-down; the 47 kΩ is the pull-up.
+- `read_rpm()` enables the SoC's **internal pull-up** as well (`gpiomon -B
+  pull-up`); the external 47 kΩ alone reads marginal on this board.
 - Optocoupler (PC817) variant is documented as a reviewer fallback.
 
 ## 6. Files

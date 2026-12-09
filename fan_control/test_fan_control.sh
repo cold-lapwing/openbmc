@@ -31,7 +31,7 @@ run_case() {
     echo 0 > "$T/pwmchip0/pwm0/duty_cycle"
     echo 0 > "$T/pwmchip0/pwm0/enable"
     [ "$temp" != "MISSING" ] && echo "$temp" > "$T/temp"
-    printf 'pair_test:%s/temp:%s/pwmchip0:0:17:%s:%s:%s:%s\n' \
+    printf 'pair_test:%s/temp:%s/pwmchip0:0:27:%s:%s:%s:%s\n' \
         "$T" "$T" "$setpoint" "$kp" "$PERIOD" "$invert" > "$T/pairs.conf"
     rm -f /tmp/fan_pid_pair_test /tmp/fan_stall_pair_test
 
@@ -71,7 +71,7 @@ echo 0 > "$T/pwmchip0/pwm0/period"
 echo 0 > "$T/pwmchip0/pwm0/duty_cycle"
 echo 0 > "$T/pwmchip0/pwm0/enable"
 echo 28000 > "$T/temp"
-printf 'pair_test:%s/temp:%s/pwmchip0:0:17:26500:3000:%s:1\n' \
+printf 'pair_test:%s/temp:%s/pwmchip0:0:27:26500:3000:%s:1\n' \
     "$T" "$T" "$PERIOD" > "$T/pairs.conf"
 rm -f /tmp/fan_pid_pair_test /tmp/fan_stall_pair_test
 stall=0
@@ -87,6 +87,42 @@ if [ "$stall" = "0" ] && [ "$got" = "22000" ]; then
     pass=$((pass + 1)); printf 'PASS  %-28s stall gated by tach\n' "no false stall"
 else
     fail=$((fail + 1)); printf 'FAIL  %-28s stall=%s duty=%s\n' "no false stall" "$stall" "$got"
+fi
+rm -rf "$T"
+
+# read_rpm path: a stubbed gpiomon must be called with the internal pull-up
+# (-B pull-up) and falling-edge mode, and 60 falling edges/s must decode to
+# 1800 RPM (2 pulses/rev -> edges/s x 30).
+T=$(mktemp -d)
+mkdir -p "$T/pwmchip0/pwm0" "$T/bin"
+: > "$T/pwmchip0/export"
+echo 0 > "$T/pwmchip0/pwm0/period"
+echo 0 > "$T/pwmchip0/pwm0/duty_cycle"
+echo 0 > "$T/pwmchip0/pwm0/enable"
+echo 28000 > "$T/temp"
+printf 'pair_test:%s/temp:%s/pwmchip0:0:27:26500:3000:%s:1\n' \
+    "$T" "$T" "$PERIOD" > "$T/pairs.conf"
+cat > "$T/bin/gpiomon" <<'EOS'
+#!/bin/sh
+case "$1" in
+    --help) echo '  -B, --bias=B  set line bias'; exit 0 ;;
+esac
+printf '%s\n' "$@" > "$FAKE_ARGS"
+i=0
+while [ "$i" -lt 60 ]; do echo falling; i=$((i + 1)); done
+exec sleep 5
+EOS
+chmod +x "$T/bin/gpiomon"
+out=$(PATH="$T/bin:$PATH" FAKE_ARGS="$T/args" REAL_MODE=1 TACH_ENABLE=1 \
+    STALL_DETECT=0 FAN_ONCE=1 FAN_CONFIG="$T/pairs.conf" sh "$CTRL" 2>&1)
+args=$(tr '\n' ' ' < "$T/args")
+if echo "$out" | grep -q 'TACH=1800' \
+    && echo "$args" | grep -q -- '-B pull-up' \
+    && echo "$args" | grep -q -- '-f '; then
+    pass=$((pass + 1)); printf 'PASS  %-28s rpm=%s args=%s\n' "tach bias + rpm" 1800 "$args"
+else
+    fail=$((fail + 1)); printf 'FAIL  %-28s args=%s\n' "tach bias + rpm" "$args"
+    printf '%s\n' "$out" | sed 's/^/      /'
 fi
 rm -rf "$T"
 
